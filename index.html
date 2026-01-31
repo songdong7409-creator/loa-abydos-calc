@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>상급 아비도스 계산기</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+    body { font-family: "Noto Sans KR", sans-serif; background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px; box-sizing: border-box; display: flex; justify-content: center; min-height: 100vh; }
+    *, *::before, *::after { box-sizing: inherit; }
+    .container { width: 100%; max-width: 500px; }
+    .wrap-cal { background-color: #1e1e1e; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6); border: 1px solid #333; }
+    
+    h1 { font-size: 1.6em; color: #ffd700; text-align: center; margin: 0 0 20px 0; font-weight: 700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.2); }
+    .badge { font-size: 0.5em; background: #d32f2f; color: white; padding: 2px 6px; border-radius: 4px; vertical-align: middle; margin-left: 5px; }
+
+    /* 모드 스위치 스타일 */
+    .mode-switch { display: flex; background: #111; border-radius: 8px; pading: 4px; margin-bottom: 20px; border: 1px solid #333; overflow: hidden; }
+    .mode-btn { flex: 1; padding: 12px; text-align: center; cursor: pointer; color: #666; font-weight: bold; transition: 0.2s; font-size: 0.95em; }
+    .mode-btn:hover { color: #aaa; background: #1a1a1a; }
+    .mode-btn.active { background: #333; color: #ffd700; }
+
+    .tabs { display: flex; margin-bottom: 20px; background: #2c2c2c; border-radius: 8px; padding: 4px; }
+    .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; color: #888; border-radius: 6px; transition: 0.2s; font-size: 0.9em; }
+    .tab.active { background-color: #3a3a3a; color: #fff; font-weight: bold; }
+    .hidden-radio { display: none; }
+
+    .input-group { display: flex; align-items: center; margin-bottom: 12px; background: #252525; padding: 10px 15px; border-radius: 8px; border: 1px solid #333; transition: border-color 0.2s; }
+    .input-group:focus-within { border-color: #ffd700; } 
+    .input-group label { flex: 1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .input-group input { width: 100px; background: transparent; border: none; color: #fff; font-size: 1.2em; text-align: right; font-weight: bold; }
+    .input-group input:focus { outline: none; }
+    .input-group input::placeholder { color: #444; font-size: 0.8em; }
+
+    .resource-icon-wrap { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 4px; overflow: hidden; background: #000; }
+    .resource-icon { width: 100%; height: 100%; object-fit: cover; }
+    .res-name { font-size: 0.95em; }
+    .res-desc { font-size: 0.75em; color: #666; margin-left: 4px; }
+
+    .res-A { color: #b0bec5; } 
+    .res-B { color: #a5d6a7; } 
+    .res-S, .res-C { color: #90caf9; } 
+    .res-P { color: #ffab91; } 
+
+    .btn-calc { width: 100%; padding: 15px; margin-top: 15px; border: none; border-radius: 8px; background: linear-gradient(135deg, #d32f2f, #b71c1c); color: white; font-size: 1.1em; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 10px rgba(211, 47, 47, 0.3); }
+    .btn-calc:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(211, 47, 47, 0.5); }
+    .btn-calc:disabled { background: #444; color: #888; cursor: not-allowed; transform: none; box-shadow: none; }
+    
+    /* 재료 부족분 버튼 스타일 (파란색 계열) */
+    .btn-calc.mode-deficit { background: linear-gradient(135deg, #1976d2, #1565c0); box-shadow: 0 4px 10px rgba(25, 118, 210, 0.3); }
+    .btn-calc.mode-deficit:hover { box-shadow: 0 6px 15px rgba(25, 118, 210, 0.5); }
+
+    .result { margin-top: 20px; padding: 15px; background: #252525; border-radius: 8px; border: 1px solid #333; animation: fadeIn 0.3s ease; }
+    .conversion-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #333; font-size: 0.9em; }
+    .conversion-row:last-child { border-bottom: none; }
+    .arrow { color: #666; font-size: 0.8em; padding: 0 10px; }
+    .count { color: #ffd700; font-weight: bold; white-space: nowrap; }
+    .final-row { margin-top: 10px; padding-top: 10px; border-top: 2px dashed #444; font-size: 1.1em; }
+    .no-production { color: #ef5350; text-align: center; font-weight: bold; padding: 10px; }
+    
+    .deficit-info { text-align: center; margin-bottom: 15px; color: #aaa; font-size: 0.9em; }
+    .deficit-highlight { color: #4fc3f7; font-weight: bold; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .loading-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 999; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #333; border-top: 4px solid #d32f2f; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="app" class="container">
+    <div class="wrap-cal">
+        <h1>상급 아비도스 계산기 <span class="badge">NEW</span></h1>
+
+        <div class="mode-switch">
+            <div class="mode-btn" :class="{ active: mode === 'optimize' }" @click="setMode('optimize')">
+                🔄 교환 효율 (기본)
+            </div>
+            <div class="mode-btn" :class="{ active: mode === 'deficit' }" @click="setMode('deficit')">
+                ⚖️ 재료 짝맞추기
+            </div>
+        </div>
+        
+        <div class="tabs">
+            <label v-for="material in materials" :key="material.code" class="tab" :class="{ active: selectedMaterial === material.code }">
+                <input type="radio" :value="material.code" v-model="selectedMaterial" class="hidden-radio">
+                {{ material.name }}
+            </label>
+        </div>
+
+        <div class="input-group" :style="mode === 'deficit' ? 'border: 1px solid #4fc3f7;' : ''">
+            <label for="inputC">
+                <div class="resource-icon-wrap"><img :src="selectedResources.C.imgUrl" class="resource-icon"></div>
+                <span class="res-name res-C">{{ selectedResources.C.name }}</span>
+                <span class="res-desc" v-if="selectedResources.S">(4티어)</span>
+                <span v-if="mode === 'deficit'" style="color: #4fc3f7; font-size: 0.8em; margin-left: auto;">기준점</span>
+            </label>
+            <input type="number" id="inputC" v-model.number="resources.C" placeholder="0" onfocus="this.select()" onclick="this.select()">
+        </div>
+
+        <div class="input-group">
+            <label for="inputB">
+                <div class="resource-icon-wrap"><img :src="selectedResources.B.imgUrl" class="resource-icon"></div>
+                <span class="res-name res-B">{{ selectedResources.B.name }}</span>
+            </label>
+            <input type="number" id="inputB" v-model.number="resources.B" placeholder="0" onfocus="this.select()" onclick="this.select()">
+        </div>
+
+        <div class="input-group">
+            <label for="inputA">
+                <div class="resource-icon-wrap"><img :src="selectedResources.A.imgUrl" class="resource-icon"></div>
+                <span class="res-name res-A">{{ selectedResources.A.name }}</span>
+            </label>
+            <input type="number" id="inputA" v-model.number="resources.A" placeholder="0" onfocus="this.select()" onclick="this.select()">
+        </div>
+
+        <template v-if="mode === 'optimize'">
+            <div v-if="selectedResources.S" class="input-group">
+                <label for="inputS">
+                    <div class="resource-icon-wrap"><img :src="selectedResources.S.imgUrl" class="resource-icon"></div>
+                    <span class="res-name res-S">{{ selectedResources.S.name }}</span>
+                    <span class="res-desc">(3티어)</span>
+                </label>
+                <input type="number" id="inputS" v-model.number="resources.S" placeholder="0" onfocus="this.select()" onclick="this.select()">
+            </div>
+            <div class="input-group">
+                <label for="inputP">
+                    <div class="resource-icon-wrap"><img :src="selectedResources.P.imgUrl" class="resource-icon"></div>
+                    <span class="res-name res-P">{{ selectedResources.P.name }}</span>
+                </label>
+                <input type="number" id="inputP" v-model.number="resources.P" placeholder="0" onfocus="this.select()" onclick="this.select()">
+            </div>
+        </template>
+
+        <button class="btn-calc" :class="mode === 'deficit' ? 'mode-deficit' : ''" :disabled="loading" @click="calculate">
+            {{ loading ? "계산중..." : (mode === 'deficit' ? "부족한 재료 계산하기" : "최적 효율 계산하기") }}
+        </button>
+
+        <div v-if="loading" class="loading-overlay"><div class="spinner"></div></div>
+
+        <div v-if="result" class="result">
+            <template v-if="mode === 'optimize'">
+                <template v-if="result.totalO === 0">
+                    <div class="no-production">제작 가능한 수량이 없습니다.</div>
+                </template>
+                <template v-else>
+                    <div v-for="(count, key) in result.logs" :key="key" class="conversion-row">
+                        <div style="display:flex; align-items:center; gap:5px;">
+                            <img :src="selectedResources[transformationMap[key].from].imgUrl" width="16" height="16">
+                            <span :class="'res-name res-' + transformationMap[key].from">{{ selectedResources[transformationMap[key].from].name }}</span>
+                        </div>
+                        <div class="arrow">➞</div>
+                        <div style="display:flex; align-items:center; gap:5px;">
+                            <img :src="selectedResources[transformationMap[key].to].imgUrl" width="16" height="16">
+                            <span :class="'res-name res-' + transformationMap[key].to">{{ selectedResources[transformationMap[key].to].name }}</span>
+                        </div>
+                        <div class="count">{{ count }}회 교환</div>
+                    </div>
+                    <div class="conversion-row final-row">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <div class="resource-icon-wrap" style="background: transparent;">
+                                <img src="https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_13_252.png" class="resource-icon" alt="상급 아비도스">
+                            </div>
+                            <span style="color: #ffcdd2; font-weight:bold;">상급 아비도스</span>
+                        </div>
+                        <div class="count" style="font-size:1.2em;">총 {{ result.totalO }}회 제작</div>
+                    </div>
+                </template>
+            </template>
+
+            <template v-if="mode === 'deficit'">
+                <div class="deficit-info">
+                    보유한 <span class="deficit-highlight">{{ selectedResources.C.name }} {{ resources.C }}개</span>를 모두 소모하려면:
+                </div>
+                
+                <div class="conversion-row" v-if="result.neededA > 0">
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <img :src="selectedResources.A.imgUrl" width="16" height="16">
+                        <span class="res-name res-A">{{ selectedResources.A.name }}</span>
+                    </div>
+                    <div class="count" style="color:#ff8a80;">+ {{ result.neededA }}개 부족</div>
+                </div>
+                <div class="conversion-row" v-else>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <img :src="selectedResources.A.imgUrl" width="16" height="16">
+                        <span class="res-name res-A">{{ selectedResources.A.name }}</span>
+                    </div>
+                    <div class="count" style="color:#69f0ae;">충분함 ({{ Math.abs(result.neededA) }}개 남음)</div>
+                </div>
+
+                <div class="conversion-row" v-if="result.neededB > 0">
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <img :src="selectedResources.B.imgUrl" width="16" height="16">
+                        <span class="res-name res-B">{{ selectedResources.B.name }}</span>
+                    </div>
+                    <div class="count" style="color:#ff8a80;">+ {{ result.neededB }}개 부족</div>
+                </div>
+                <div class="conversion-row" v-else>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <img :src="selectedResources.B.imgUrl" width="16" height="16">
+                        <span class="res-name res-B">{{ selectedResources.B.name }}</span>
+                    </div>
+                    <div class="count" style="color:#69f0ae;">충분함 ({{ Math.abs(result.neededB) }}개 남음)</div>
+                </div>
+
+                <div class="conversion-row final-row">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <div class="resource-icon-wrap" style="background: transparent;">
+                            <img src="https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_13_252.png" class="resource-icon" alt="상급 아비도스">
+                        </div>
+                        <span style="color: #ffcdd2; font-weight:bold;">예상 제작 결과</span>
+                    </div>
+                    <div class="count" style="font-size:1.2em;">총 {{ result.totalO }}회 제작</div>
+                </div>
+            </template>
+
+        </div>
+    </div>
+</div>
+
+<script>
+new Vue({
+  el: '#app',
+  data() {
+    return {
+      mode: 'optimize', // optimize 또는 deficit
+      loading: false,
+      resources: { A: 0, B: 0, S: 0, C: 0, P: 0 },
+      selectedMaterial: "WL",
+      materials: [
+        {
+          code: "WL", name: "벌목",
+          resources: {
+            A: { name: "목재", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_3_252.png" },
+            B: { name: "부드러운 목재", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_3_253.png" },
+            S: { name: "튼튼한 목재", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_4_4.png" },
+            C: { name: "아비도스 목재", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/lifelevel/lifelevel_02_48.png" },
+            P: { name: "벌목의 가루", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_10_37.png" },
+          },
+        },
+        {
+            code: "MN", name: "채광",
+            resources: {
+                A: { name: "철광석", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_3_243.png" },
+                B: { name: "묵직한 철광석", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_3_239.png" },
+                S: { name: "단단한 철광석", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_5_76.png" },
+                C: { name: "아비도스 철광석", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/lifelevel/lifelevel_02_49.png" },
+                P: { name: "채광의 가루", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_10_36.png" },
+            },
+        },
+        {
+            code: "AR", name: "고고학",
+            resources: {
+                A: { name: "고대 유물", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_9_3.png" },
+                B: { name: "희귀한 유물", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_9_4.png" },
+                S: null,
+                C: { name: "아비도스 유물", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/lifelevel/lifelevel_02_55.png" },
+                P: { name: "고고학의 가루", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_10_40.png" },
+            },
+        },
+        {
+            code: "FS", name: "낚시",
+            resources: {
+                A: { name: "생선", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_1_142.png" },
+                B: { name: "붉은 살 생선", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_4_49.png" },
+                S: null,
+                C: { name: "아비도스 태양 잉어", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/lifelevel/lifelevel_02_53.png" },
+                P: { name: "낚시의 가루", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_10_35.png" },
+            },
+        },
+        {
+            code: "HR", name: "수렵",
+            resources: {
+                A: { name: "두툼한 생고기", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_2_192.png" },
+                B: { name: "다듬은 생고기", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_2_196.png" },
+                S: null,
+                C: { name: "아비도스 두툼한 생고기", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/lifelevel/lifelevel_02_51.png" },
+                P: { name: "수렵의 가루", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_10_39.png" },
+            },
+        },
+        {
+            code: "CL", name: "채집",
+            resources: {
+                A: { name: "들꽃", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_8_46.png" },
+                B: { name: "수줍은 들꽃", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_4_14.png" },
+                S: null,
+                C: { name: "아비도스 들꽃", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/lifelevel/lifelevel_02_47.png" },
+                P: { name: "채집의 가루", imgUrl: "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_10_38.png" },
+            },
+        }
+      ],
+      result: null,
+      transformationMap: {
+        StoA: { from: "S", to: "A" },
+        BtoA: { from: "B", to: "A" },
+        AtoP: { from: "A", to: "P" },
+        BtoP: { from: "B", to: "P" },
+        PtoC: { from: "P", to: "C" },
+      },
+    };
+  },
+  computed: {
+    selectedResources() {
+      const selected = this.materials.find(m => m.code === this.selectedMaterial);
+      return selected ? selected.resources : {};
+    }
+  },
+  watch: {
+    selectedMaterial() {
+      this.resources = { A: 0, B: 0, S: 0, C: 0, P: 0 };
+      this.result = null;
+    },
+    mode() {
+        this.result = null; // 모드 변경시 결과 초기화
+    }
+  },
+  methods: {
+    setMode(newMode) {
+        this.mode = newMode;
+    },
+    async calculate() {
+      this.loading = true;
+      try {
+        await new Promise(r => setTimeout(r, 50));
+        
+        const oRecipe = { A: 112, B: 59, C: 43 }; // 상급 아비도스 제작 레시피
+        let res = { 
+            A: this.resources.A || 0,
+            B: this.resources.B || 0,
+            S: this.resources.S || 0,
+            C: this.resources.C || 0,
+            P: this.resources.P || 0
+        };
+
+        if (this.mode === 'deficit') {
+            // [재료 부족분 계산 모드]
+            // 가지고 있는 C를 최대한 쓸 수 있는 횟수 계산
+            const maxCrafts = Math.floor(res.C / oRecipe.C);
+            
+            // 필요한 총 A, B 개수
+            const requiredA = maxCrafts * oRecipe.A;
+            const requiredB = maxCrafts * oRecipe.B;
+
+            // 부족분 계산 (필요량 - 보유량)
+            this.result = {
+                totalO: maxCrafts,
+                neededA: requiredA - res.A, // 양수면 부족, 음수면 남음
+                neededB: requiredB - res.B,
+            };
+
+        } else {
+            // [교환 최적화 모드 (기존 로직)]
+            const rates = {
+                StoA: { input: 5, output: 50 },
+                BtoA: { input: 25, output: 50 },
+                AtoP: { input: 100, output: 80 },
+                BtoP: { input: 50, output: 80 },
+                PtoC: { input: 100, output: 10 },
+            };
+
+            let best = { count: 0, exchanges: { StoA: 0, BtoA: 0, AtoP: 0, BtoP: 0, PtoC: 0 } };
+
+            if ((this.selectedMaterial === "WL" || this.selectedMaterial === "MN") && res.S > 0) {
+                best.exchanges.StoA = Math.floor(res.S / rates.StoA.input);
+                res.A += best.exchanges.StoA * rates.StoA.output;
+                res.S -= best.exchanges.StoA * rates.StoA.input;
+            }
+
+            let maxO = 0;
+            let bestExchanges = { ...best.exchanges };
+            const canBtoA = this.selectedMaterial === "WL" || this.selectedMaterial === "MN";
+            const maxBtoA = canBtoA ? Math.floor(res.B / rates.BtoA.input) : 0;
+
+            for (let BtoA = 0; BtoA <= maxBtoA; BtoA++) {
+                let tRes = { ...res };
+                tRes.B -= BtoA * rates.BtoA.input;
+                tRes.A += BtoA * rates.BtoA.output;
+
+                let currentMax = Math.min(
+                    Math.floor(tRes.A / oRecipe.A),
+                    Math.floor(tRes.B / oRecipe.B),
+                    Math.floor(tRes.C / oRecipe.C)
+                );
+
+                let rem = {
+                    A: tRes.A - currentMax * oRecipe.A,
+                    B: tRes.B - currentMax * oRecipe.B,
+                    C: tRes.C - currentMax * oRecipe.C,
+                    P: tRes.P
+                };
+
+                const maxAtoP = Math.floor(rem.A / rates.AtoP.input);
+                const maxBtoP = Math.floor(rem.B / rates.BtoP.input);
+
+                for (let AtoP = 0; AtoP <= maxAtoP; AtoP++) {
+                    let curA = rem.A - AtoP * rates.AtoP.input;
+                    let totP = rem.P + AtoP * rates.AtoP.output;
+
+                    for (let BtoP = 0; BtoP <= maxBtoP; BtoP++) {
+                        let curB = rem.B - BtoP * rates.BtoP.input;
+                        let curP = totP + BtoP * rates.BtoP.output;
+
+                        let PtoC = Math.floor(curP / rates.PtoC.input);
+                        let curC = rem.C + PtoC * rates.PtoC.output;
+
+                        let producedO = currentMax + Math.min(
+                            Math.floor(curA / oRecipe.A),
+                            Math.floor(curB / oRecipe.B),
+                            Math.floor(curC / oRecipe.C)
+                        );
+
+                        if (producedO > maxO) {
+                            maxO = producedO;
+                            bestExchanges = { ...best.exchanges, BtoA, AtoP, BtoP, PtoC };
+                        }
+                    }
+                }
+            }
+
+            this.result = {
+                totalO: maxO,
+                logs: Object.entries(bestExchanges).filter(([_, v]) => v > 0).reduce((acc, [k, v]) => ({ ...acc, [k]: v }), {})
+            };
+        }
+      } finally {
+        this.loading = false;
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
